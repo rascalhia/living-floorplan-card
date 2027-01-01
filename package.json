@@ -9,6 +9,10 @@
     "test": "node --test",
     "test:ha": "bash test/ha/run.sh"
   },
-  "dependencies": {"three": "0.170.0"},
-  "devDependencies": {"esbuild": "0.24.2"}
+  "dependencies": {
+    "three": "0.170.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
 }
