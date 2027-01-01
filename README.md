@@ -82,7 +82,9 @@ Colors: `wall`, `wood`, `beige`, `black`, `white`, `gray`, `linen`, `green`, `da
 
 `npm ci`, `npm test`, `npm run build`. The source comments are in Portuguese.
 
-`npm run test:ha` builds the card and tests it inside a real Home Assistant, with the example apartment and made-up entities. It needs [uv](https://docs.astral.sh/uv/) and port 8123 free. Screenshots go to `test/ha/.shots`.
+`npm run test:ha` builds the card and tests it inside a real Home Assistant, with the example apartment and made-up entities. It needs [uv](https://docs.astral.sh/uv/) and port 8123 free. Screenshots go to `test/ha/.shots`. Set `HA_CHANNEL=newest` to test on the latest Home Assistant, betas included.
+
+Changes reach `main` through pull requests. To publish, raise the version in `package.json` (also in the build banner) and `src/card.js`, rebuild, merge, and run the *Release* workflow.
 
 ## Em português
 
