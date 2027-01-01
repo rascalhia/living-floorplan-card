@@ -1,0 +1,13 @@
+{
+  "name": "living-floorplan-card",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "scripts": {
+    "build": "esbuild src/card.js --bundle --minify --format=iife --target=chrome111 --legal-comments=none --outfile=dist/living-floorplan-card.js --banner:js=\"/* living-floorplan-card 1.0.0 | MIT | includes three.js r170 (MIT, three.js authors) */\"",
+    "test": "node --test"
+  },
+  "dependencies": {"three": "0.170.0"},
+  "devDependencies": {"esbuild": "0.24.2"}
+}
