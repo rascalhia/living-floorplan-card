@@ -78,6 +78,8 @@ Colors: `wall`, `wood`, `beige`, `black`, `white`, `gray`, `linen`, `green`, `da
 
 `npm ci`, `npm test`, `npm run build`. The source comments are in Portuguese.
 
+`npm run test:ha` builds the card and tests it inside a real Home Assistant, with the example apartment and made-up entities. It needs [uv](https://docs.astral.sh/uv/) and port 8123 free. Screenshots go to `test/ha/.shots`.
+
 ## Em português
 
 Planta 3D da casa para o Home Assistant: luzes, presença, ar-condicionado, portas e janelas. O card e o editor aparecem em português quando o HA está em português. A instalação é pelo HACS, como repositório personalizado do tipo *Dashboard*. Ao adicionar o card, você vê um apartamento de exemplo; troque as entidades no editor visual e desenhe a sua planta no editor de código a partir de [examples/apartment.yaml](examples/apartment.yaml).

@@ -19,6 +19,20 @@ jobs:
       - run: npm run build
       - name: dist is up to date
         run: git diff --exit-code dist
+  home-assistant:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: astral-sh/setup-uv@v6
+      - run: npm ci
+      - run: bash test/ha/run.sh
+        env: { BROWSER_DEPS: "1" }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: screenshots, path: test/ha/.shots, include-hidden-files: true, if-no-files-found: ignore }
   hacs:
     # HACS can only read public repositories
     if: ${{ !github.event.repository.private }}
