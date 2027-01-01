@@ -34,7 +34,7 @@ jobs:
         if: always()
         with: { name: screenshots, path: test/ha/.shots, include-hidden-files: true, if-no-files-found: ignore }
   hacs:
-    # HACS can only read public repositories
+    # Marketplace validation (former HACS); it can only read public repositories
     if: ${{ !github.event.repository.private }}
     runs-on: ubuntu-latest
     steps:
