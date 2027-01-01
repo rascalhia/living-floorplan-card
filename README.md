@@ -20,7 +20,11 @@ A 3D floorplan of your home for Home Assistant dashboards. Lights glow and spill
 
 ## Install
 
-HACS → ⋮ → *Custom repositories* → `https://github.com/rascalhia/living-floorplan-card`, type *Dashboard*. Then install it and reload the browser.
+Needs Home Assistant 2026.12 or newer.
+
+[![Open your Home Assistant instance and open a repository in the Marketplace.](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=rascalhia&repository=living-floorplan-card&category=plugin)
+
+Use the button above, or go to **Settings → Marketplace → Add from link** and enter `rascalhia/living-floorplan-card`. Then install it and reload the browser. The Marketplace is the former HACS, built into Home Assistant since 2026.11.
 
 Manual: copy `dist/living-floorplan-card.js` to `/config/www/` and add `/local/living-floorplan-card.js?v=1` as a *JavaScript module* in Settings → Dashboards → Resources.
 
@@ -82,7 +86,7 @@ Colors: `wall`, `wood`, `beige`, `black`, `white`, `gray`, `linen`, `green`, `da
 
 ## Em português
 
-Planta 3D da casa para o Home Assistant: luzes, presença, ar-condicionado, portas e janelas. O card e o editor aparecem em português quando o HA está em português. A instalação é pelo HACS, como repositório personalizado do tipo *Dashboard*. Ao adicionar o card, você vê um apartamento de exemplo; troque as entidades no editor visual e desenhe a sua planta no editor de código a partir de [examples/apartment.yaml](examples/apartment.yaml).
+Planta 3D da casa para o Home Assistant: luzes, presença, ar-condicionado, portas e janelas. O card e o editor aparecem em português quando o HA está em português. A instalação é pelo Marketplace (o antigo HACS): **Configurações → Marketplace → Adicionar por link**, com `rascalhia/living-floorplan-card`. Ao adicionar o card, você vê um apartamento de exemplo; troque as entidades no editor visual e desenhe a sua planta no editor de código a partir de [examples/apartment.yaml](examples/apartment.yaml).
 
 Sua planta fica só na configuração do seu painel. Não publique o seu YAML.
 
