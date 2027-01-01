@@ -1,5 +1,5 @@
 node_modules/
 *.local.yaml
-test/ha/.venv/
+test/ha/.venv*/
 test/ha/.shots/
 __pycache__/

@@ -1,38 +1,69 @@
 name: Validate
 on:
   push:
+    branches: [main]
   pull_request:
   workflow_dispatch:
+  workflow_call:
   schedule:
     - cron: "17 9 * * 1"
 permissions:
   contents: read
 jobs:
-  test:
+  unit:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with: { node-version: 22 }
       - run: npm ci
       - run: npm test
       - run: npm run build
       - name: dist is up to date
         run: git diff --exit-code dist
+
   home-assistant:
+    name: home-assistant (${{ matrix.channel }})
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    # pinned: the version in test/ha/requirements.txt, must pass
+    # newest: the latest release or beta, only warns about what is coming
+    continue-on-error: ${{ matrix.channel == 'newest' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        channel: [pinned, newest]
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with: { node-version: 22 }
-      - uses: astral-sh/setup-uv@v6
+      - uses: astral-sh/setup-uv@v7
       - run: npm ci
       - run: bash test/ha/run.sh
-        env: { BROWSER_DEPS: "1" }
-      - uses: actions/upload-artifact@v4
+        env:
+          BROWSER_DEPS: "1"
+          HA_CHANNEL: ${{ matrix.channel }}
+      - uses: actions/upload-artifact@v7
         if: always()
-        with: { name: screenshots, path: test/ha/.shots, include-hidden-files: true, if-no-files-found: ignore }
+        with:
+          name: screenshots-${{ matrix.channel }}
+          path: test/ha/.shots
+          include-hidden-files: true
+          if-no-files-found: ignore
+
+  # One name for the branch rule to require. Fails if any blocking test failed.
+  tests:
+    if: always()
+    needs: [unit, home-assistant]
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          UNIT: ${{ needs.unit.result }}
+          HOME_ASSISTANT: ${{ needs.home-assistant.result }}
+        run: |
+          echo "unit: $UNIT, home-assistant: $HOME_ASSISTANT"
+          [ "$UNIT" = success ] && [ "$HOME_ASSISTANT" = success ]
+
   hacs:
     # Marketplace validation (former HACS); it can only read public repositories
     if: ${{ !github.event.repository.private }}

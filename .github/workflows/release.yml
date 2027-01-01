@@ -1,0 +1,44 @@
+name: Release
+# Run by hand on main. Takes the version from package.json, runs every test
+# and publishes the release with the built card attached.
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency: release
+jobs:
+  version:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.read.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v7
+        with: { fetch-depth: 0 }
+      - id: read
+        name: The version is new and the same everywhere
+        run: |
+          V=$(node -p "require('./package.json').version")
+          grep -q "VERSAO='$V'" src/card.js || { echo "::error::src/card.js has another version"; exit 1; }
+          head -c 200 dist/living-floorplan-card.js | grep -q "living-floorplan-card $V " || { echo "::error::dist has another version"; exit 1; }
+          if git rev-parse -q --verify "refs/tags/v$V"; then echo "::error::v$V already exists"; exit 1; fi
+          echo "tag=v$V" >> "$GITHUB_OUTPUT"
+  validate:
+    needs: version
+    uses: ./.github/workflows/validate.yml
+  publish:
+    needs: [version, validate]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 22 }
+      - run: npm ci
+      - run: npm run build
+      - run: git diff --exit-code dist
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.version.outputs.tag }}
+        run: gh release create "$TAG" dist/living-floorplan-card.js --target "$GITHUB_SHA" --title "$TAG" --generate-notes
