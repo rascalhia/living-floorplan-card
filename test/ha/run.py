@@ -198,7 +198,7 @@ def test_lifecycle(t, ha):
         t.go("home")
         t.page.wait_for_function("cards()[0]?._cena?.quadros>0", timeout=20000)
         t.go("start")
-        t.wait(450)
+        t.page.wait_for_function(f"customElements.get('{TAG}').cenasVivas()===0", timeout=20000)
     t.go("home")
     t.page.wait_for_function("cards()[0]?._cena?.quadros>0", timeout=20000)
     made = t.page.evaluate("contexts")
