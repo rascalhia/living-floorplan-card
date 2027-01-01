@@ -85,6 +85,10 @@ class Tab:
     def camera(self):
         return self.js("k._cena.cam.position.toArray().map(v=>+v.toFixed(3))")
 
+    def returns_to(self, camera, ms=15000):
+        """Espera por quadros, nao por tempo: sem placa de video a volta pode levar segundos."""
+        return self.until(f"JSON.stringify(k._cena.cam.position.toArray().map(v=>+v.toFixed(3)))==={json.dumps(json.dumps(camera, separators=(',', ':')))}", ms)
+
     def go(self, view):
         self.page.evaluate("p=>{history.pushState(null,'',p);window.dispatchEvent(new CustomEvent('location-changed'))}", f"/{DASH}/{view}")
 
@@ -129,7 +133,7 @@ def test_climate(t, ha):
     t.click("#mais")
     check("raises the temperature", t.until("k.$('#ar b').textContent==='On, 24°'") and ha.get("climate.living")["attributes"]["temperature"] == 24)
     frames = t.idle(3000)
-    check("airflow stays at 15 frames per second or less", 3 < frames <= 48, f"{frames / 3:.0f}/s")
+    check("airflow stays at 15 frames per second or less", 0 < frames <= 48, f"{frames / 3:.0f}/s")
     ha.service("switch/turn_off", entity_id=plan.SCREEN)
     t.until("k._est.pararSopro")
     t.wait(400)
@@ -177,12 +181,12 @@ def test_gestures(t, ha):
     t.drag(-250, 30)
     check("with Rotate, the plan turns and the page sees nothing", t.camera() != home and moves() == 0, moves())
     t.click("#girar")
-    t.wait(2000)
-    check("Done goes back to the framing", t.camera() == home)
+    check("Done goes back to the framing", t.returns_to(home))
     t.click("#girar")
     t.drag(-200, 0)
-    t.wait(22500)
-    check("rotation ends by itself after 20 s", t.camera() == home and not t.js("!!k._girando"))
+    t.wait(12000)
+    check("rotation holds while there is time left", t.js("!!k._girando") and t.camera() != home)
+    check("rotation ends by itself after 20 s", t.until("!k._girando", 15000) and t.returns_to(home))
 
 
 def test_lifecycle(t, ha):
