@@ -89,9 +89,9 @@ export class Cena{
   folhas(){ // portas e janelas com sensor
     const {S,cfg,H}=this;this.pecas=[];
     for(const a of cfg.aberturas){
-      const aviso=new T.MeshBasicMaterial({color:'#ff6a3d',toneMapped:false,transparent:true,opacity:0}),g=new T.Group(),p={a,g,aviso,n:0};
+      const aviso=new T.MeshBasicMaterial({color:'#ff6a3d',toneMapped:false,transparent:true,opacity:0}),g=new T.Group(),p={a,g,aviso,n:a.fixa?1:0};
       if(a.tipo==='porta'){ // dobradica em p; fechada aponta para o norte, aberta para dentro
-        const f=new T.Mesh(new T.BoxGeometry(a.l,H-.03,.036),new T.MeshLambertMaterial({color:'#7a5535',emissive:'#3a2412'}));f.position.set(a.l/2,H/2,0);
+        const f=new T.Mesh(new T.BoxGeometry(a.l,H-.03,.036),new T.MeshLambertMaterial(a.fecha!==undefined&&!a.externa?{color:'#dedbd4'}:{color:'#7a5535',emissive:'#3a2412'}));f.position.set(a.l/2,H/2,0);
         const k=new T.Mesh(new T.BoxGeometry(a.l+.02,.03,.06),aviso);k.position.set(a.l/2,H+.02,0);g.add(f,k);g.position.set(a.p[0],0,a.p[1]);
       }else{
         const jan=a.tipo!=='correr',V=a.ate-a.de,L=jan?V/2:V,h=H-a.z,fo=new T.MeshLambertMaterial({color:'#a9d3e0',transparent:true,opacity:.24,depthWrite:false});
@@ -102,8 +102,8 @@ export class Cena{
         a.eixo!=='y'?g.position.set(p.meio,a.z+h/2,a.fixo):g.position.set(a.fixo,a.z+h/2,p.meio)}
       S.add(g);this.pecas.push(p);this.mover(p)}
   }
-  mover(p){const {a,g,n}=p;p.aviso.opacity=n;
-    if(a.tipo==='porta')g.rotation.y=(.5+.38*n)*Math.PI;
+  mover(p){const {a,g,n}=p;p.aviso.opacity=a.fixa?0:n;
+    if(a.tipo==='porta')g.rotation.y=a.fecha===undefined?(.5+.38*n)*Math.PI:-(a.fecha+a.gira*(a.fixa?84:68)*n)*Math.PI/180;
     else if(a.eixo!=='y')g.position.x=p.meio+p.curso*n;else g.position.z=p.meio+p.curso*n}
   areas(){ // contorno do comodo escolhido e areas de toque
     this.alvos=[];this.contornos={};
@@ -175,7 +175,7 @@ export class Cena{
     for(const k in this.sopro){const v=e.comodo[k].ar?1:0,s=this.sopro[k];if(this.aN[k]!==v){this.aN[k]=perto(this.aN[k],v,5);this.sujo=true;segue=segue||this.aN[k]!==v}
       s.visible=this.aN[k]>.02;s.material.uniforms.a.value=this.aN[k];if(s.visible&&!calmo&&this.cfg.animarAr&&!e.pararSopro){ar=true;s.material.uniforms.t.value=t/1000%1000}}
     for(const k in this.peoes){const v=e.comodo[k].pres?1:0,m=this.peoes[k];if(this.peaoN[k]===v)continue;this.peaoN[k]=perto(this.peaoN[k],v,9);this.sujo=true;segue=segue||this.peaoN[k]!==v;m.visible=this.peaoN[k]>.02;m.scale.setScalar(Math.max(.001,this.peaoN[k]*1.5))}
-    for(const p of this.pecas){const v=e.aberta[p.a.id]?1:0;if(p.n===v)continue;p.n=perto(p.n,v,6);this.mover(p);this.sujo=true;segue=segue||p.n!==v}
+    for(const p of this.pecas){const v=p.a.fixa||e.aberta[p.a.id]?1:0;if(p.n===v)continue;p.n=perto(p.n,v,6);this.mover(p);this.sujo=true;segue=segue||p.n!==v}
     if(this.voar(dt))segue=true;
     if(luz){this.somar();this.sujo=true}
     if(this.O&&this.O.update(dt))this.sujo=true;
