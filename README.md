@@ -16,7 +16,7 @@ A 3D floorplan of your home for Home Assistant dashboards. Lights glow and spill
 - **Touch**: the first tap selects a room, the second turns its lights on or off. Rotation only works after tapping *Rotate*, so it does not fight with view swiping.
 - **Made for wall tablets**: draws only when something changes, stops when hidden, and frees WebGL when you leave the view.
 - **Private**: no tokens, no network calls. Your plan lives in your dashboard configuration, not in this file.
-- Visual editor for names, entities and general options. English and Portuguese.
+- **Drawing editor**: draw rooms with your finger or mouse; the card builds the walls. English and Portuguese.
 
 ## Install
 
@@ -32,7 +32,21 @@ Add the **Living Floorplan** card to a view. It starts with the example apartmen
 
 ## Draw your plan
 
-There is no drawing tool yet. Walls, furniture and positions are edited in the code editor. Start from [examples/apartment.yaml](examples/apartment.yaml).
+Edit the card and tap **Draw the floorplan**. It works on a phone and is roomier on a computer.
+
+![Drawing editor](docs/editor.png)
+
+- **Rooms**: drag to draw, drag the dots to resize, or type the sizes. Edges snap to the neighbors, leaving room for the wall. *Join a rectangle* makes L-shaped rooms.
+- **Openings, lights and climate units**: pick the kind and tap the place. They move with the room.
+- **Photo guide**: load a picture of your floorplan, mark a wall you know the size of and trace over it. The picture stays in your browser and is never saved.
+- **See in 3D** shows the result. Nothing is sent to your devices there.
+- **Done** returns to the card editor, where you save. Saving from the visual editor drops YAML comments outside `plan`.
+
+Furniture is still edited in the code editor. So is anything else you prefer to type: see [examples/apartment.yaml](examples/apartment.yaml) and the options below.
+
+### Walls written by hand
+
+With `walls: auto` the card builds the walls from the rooms and cuts a hole for each opening. Plans with walls listed by hand keep working and the editor does not change them: rooms there move without their walls. *Rebuild walls* switches such a plan to `auto`, turning its doors, windows and thresholds into openings. Niches and columns may be lost, and you can undo it.
 
 Units are meters. `x` grows to the right and `y` grows down, as on paper. A rectangle is `x0 y0 x1 y1`. Lists inside one value are separated by commas.
 
@@ -54,14 +68,19 @@ Units are meters. `x` grows to the right and `y` grows down, as on paper. A rect
 **`climates`**: `room`, `entity`, `box`, `direction` (`"1 0"` blows right, `"0 1"` blows down).
 
 **`openings`**: `id`, `room`, `name`, `entity`, `type`.
-- `window` and `sliding`: `axis` (`x` or `y`), `from`, `to`, `offset`, `sill`, `side` (`1` or `-1`, the way it slides).
-- `door`: `hinge`, `length`, `blocks` (rectangle that stops the light). The leaf closes toward the top of the plan.
+- All types: `axis` (`x` for a horizontal wall, `y` for a vertical one), `from`, `to`, `offset` (the middle of the wall).
+- `window` and `sliding`: also `sill` and `side` (`1` or `-1`, the way it slides).
+- `door`: also `hinge_at` (`start` or `end`) and `side` (`1` opens down or right, `-1` up or left). An inner door without a sensor is drawn open.
+- `gap`: an open passage, with no door.
+- `cut: true` makes the opening cut a wall written by hand. With `walls: auto` this always happens.
+- A `door` can also use `hinge`, `length` and `blocks` (rectangle that stops the light), as in 1.0. The leaf closes toward the top of the plan.
 
 **`plan`**: one item per line, `//` starts a comment.
 
 | Key | Line |
 |---|---|
-| `walls`, `vents`, `thresholds`, `glass` | `x0 y0 x1 y1` |
+| `walls` | `auto`, or lines of `x0 y0 x1 y1` |
+| `vents`, `thresholds`, `glass` | `x0 y0 x1 y1` |
 | `windows` | `x0 y0 x1 y1 sill`, plus `sensor` when an opening draws the glass |
 | `doors` | `x y length angle` (0 = right, 90 = down) |
 | `inside` | rectangles of the indoor area; light outside them is dimmed |
@@ -88,7 +107,7 @@ Changes reach `main` through pull requests. To publish, raise the version in `pa
 
 ## Em português
 
-Planta 3D da casa para o Home Assistant: luzes, presença, ar-condicionado, portas e janelas. O card e o editor aparecem em português quando o HA está em português. A instalação é pelo Marketplace (o antigo HACS): **Configurações → Marketplace → Adicionar por link**, com `rascalhia/living-floorplan-card`. Ao adicionar o card, você vê um apartamento de exemplo; troque as entidades no editor visual e desenhe a sua planta no editor de código a partir de [examples/apartment.yaml](examples/apartment.yaml).
+Planta 3D da casa para o Home Assistant: luzes, presença, ar-condicionado, portas e janelas. O card e o editor aparecem em português quando o HA está em português. A instalação é pelo Marketplace (o antigo HACS): **Configurações → Marketplace → Adicionar por link**, com `rascalhia/living-floorplan-card`. Ao adicionar o card, você vê um apartamento de exemplo; toque em **Desenhar planta** no editor do card para desenhar a sua, no celular ou no computador. Os móveis ainda são editados no editor de código.
 
 Sua planta fica só na configuração do seu painel. Não publique o seu YAML.
 

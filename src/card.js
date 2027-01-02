@@ -7,7 +7,7 @@ import './editor.js';
 import {modelo} from './modelo.js';
 import {Cena,cenasVivas} from './cena.js';
 
-const VERSAO='1.0.0';
+const VERSAO='1.1.0';
 const fora=s=>!s||s.state==='unavailable'||s.state==='unknown';
 const CSS=`
 :host{display:block;position:relative;isolation:isolate;color:var(--primary-text-color);font-family:var(--ha-font-family-body,var(--paper-font-body1_-_font-family,Roboto,sans-serif));-webkit-tap-highlight-color:transparent}
@@ -150,7 +150,7 @@ class LivingFloorplanCard extends HTMLElement{
       else{n.textContent=L.find(l=>l.id===k).nome;n.setAttribute('aria-pressed',!!E.luz[k].on);n.disabled=!!E.luz[k].fora;n.classList.toggle('espera',this._espera.has(k))}}
     $('#ar').classList.toggle('espera',this._espera.has('ar_'+id));
     const some=this._hass&&this._hass.config?.state==='RUNNING'?[...this._mapa.keys()].filter(k=>!this._hass.states[k]):[];
-    const msg=this._caiu?t.lost:this._semGL?t.nogl:some.length?t.missing+some.join(', '):this._demo?t.none:'';
+    const msg=this._caiu?t.lost:this._semGL?t.nogl:some.length?t.missing+some.join(', '):this._demo&&!this.previa?t.none:'';
     $('#aviso').hidden=!msg;$('#aviso').textContent=msg;$('#aviso').classList.toggle('dica',msg===t.none);
   }
   /* ---------- comandos: a planta so pede; quem muda o desenho e o estado que volta ---------- */

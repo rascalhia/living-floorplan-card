@@ -121,6 +121,9 @@ class HomeAssistant:
                 view("two", {**card, "height": 600}, {**card, "height": 600, "rotation": 0}),
                 view("bad", bad),
                 view("example", plan.example()),
+                view("draw", plan.example()),
+                view("phone", plan.example()),
+                view("manual", plan.manual()),
             ]
             await call("lovelace/config/save", url_path=DASH, config={"views": views})
         for e in ids["binary_sensor"]:

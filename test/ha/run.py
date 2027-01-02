@@ -3,6 +3,7 @@ import json
 import os
 import re
 import sys
+from base64 import b64decode
 from pathlib import Path
 
 from playwright.sync_api import sync_playwright
@@ -11,8 +12,10 @@ import plan
 from ha import BASE, DASH, HomeAssistant
 
 OUT = Path(os.environ.get("SHOTS", plan.ROOT / "test/ha/.shots"))
-FIND = """window.cards=()=>{const o=[],v=r=>{for(const e of r.querySelectorAll('*')){if(e.localName==='living-floorplan-card')o.push(e);if(e.shadowRoot)v(e.shadowRoot)}};v(document);return o};"""
+FIND = """window.cards=()=>{const o=[],v=r=>{for(const e of r.querySelectorAll('*')){if(e.localName==='living-floorplan-card')o.push(e);if(e.shadowRoot)v(e.shadowRoot)}};v(document);return o};
+window.drawing=()=>{let o=null;const v=r=>{for(const e of r.querySelectorAll('*')){if(e.localName==='living-floorplan-card-drawing')o=e;if(e.shadowRoot)v(e.shadowRoot)}};v(document);return o};"""
 TAG = "living-floorplan-card"
+PIXEL = "iVBORw0KGgoAAAANSUhEUgAAACgAAAAeCAIAAADRv8uKAAAALElEQVR4nO3NMQ0AAAgDsPnXhgEOvCADjib9m+k6EbFYLBaLxWKxWCwW/40XP/HCBlPxMokAAAAASUVORK5CYII="
 passed, failed = 0, []
 
 
@@ -263,6 +266,225 @@ def test_editor(browser, ha):
     t.close()
 
 
+class Drawing:
+    """A tela de desenho da planta. `d` e o elemento; as medidas entram em metros."""
+
+    def __init__(self, browser, ha, view, width, height, touch):
+        self.t, self.touch = Tab(browser, ha, f"{view}?edit=1", width, height, 1, touch), touch
+        box = self.t.page.locator(TAG).first.bounding_box()
+        x, y = box["x"] + box["width"] / 2, box["y"] + min(box["height"], 500) / 2
+        if touch:
+            self.t.page.touchscreen.tap(x, y)
+        else:
+            self.t.page.mouse.move(x, y)
+            self.t.wait(600)
+            self.t.page.mouse.click(x, y)
+        self.open()
+
+    def open(self):
+        self.t.page.locator(f"{TAG}-editor button").first.click(timeout=20000)
+        self.t.page.wait_for_function("drawing()?.w&&drawing().$('#mapa>svg').childNodes.length", timeout=20000)
+        self.t.wait(300)
+
+    def js(self, code, arg=None):
+        return self.t.page.evaluate(f"async(arg)=>{{const d=drawing();return {code}}}", arg)
+
+    def item(self, kind, key):
+        return self.js("(d.c[arg[0]]||[]).find(x=>x.id===arg[1]||x.name===arg[1])", [kind, key])
+
+    def at(self, x, y):
+        return self.js("(()=>{const r=d.$('#mapa>svg').getBoundingClientRect();return [r.left+d.X(arg[0]),r.top+d.Y(arg[1])]})()", [x, y])
+
+    def tap(self, x, y):
+        p = self.at(x, y)
+        self.t.page.touchscreen.tap(*p) if self.touch else self.t.page.mouse.click(*p)
+        self.t.wait(250)
+
+    def drag(self, a, b):
+        (x0, y0), (x1, y1) = self.at(*a), self.at(*b)
+        steps = [(x0 + (x1 - x0) * i / 8, y0 + (y1 - y0) * i / 8) for i in range(1, 9)]
+        if self.touch:
+            cdp = self.t.ctx.new_cdp_session(self.t.page)
+            send = lambda kind, *p: cdp.send("Input.dispatchTouchEvent", {"type": kind, "touchPoints": [{"x": x, "y": y} for x, y in p]})
+            send("touchStart", (x0, y0))
+            for p in steps:
+                send("touchMove", p)
+                self.t.wait(20)
+            send("touchEnd")
+        else:
+            self.t.page.mouse.move(x0, y0)
+            self.t.page.mouse.down()
+            for p in steps:
+                self.t.page.mouse.move(*p)
+                self.t.wait(20)
+            self.t.page.mouse.up()
+        self.t.wait(300)
+
+    def press(self, selector):
+        self.t.page.locator(f"{TAG}-drawing {selector}").first.click()
+        self.t.wait(250)
+
+    def fill(self, key, value):
+        n = self.t.page.locator(f"{TAG}-drawing [data-k={key}]")
+        n.fill(value)
+        n.press("Enter")
+        self.t.wait(250)
+
+    def valid(self):
+        """A configuracao desenhada precisa abrir no card."""
+        return self.js("(()=>{const k=document.createElement('living-floorplan-card');try{k.setConfig(d.c);return true}catch(e){return e.message}})()") is True
+
+
+def near(a, b):
+    return len(a) == len(b) and all(abs(x - y) < 0.011 for x, y in zip(a, b))
+
+
+def rect(text):
+    return [float(v) for v in text.split(",")[0].split()]
+
+
+def test_drawing_phone(browser, ha):
+    d = Drawing(browser, ha, "phone", 390, 844, True)
+    start = d.js("JSON.stringify(d.c)")
+    fits = "(()=>{const t=d.$('#tela');return [...t.querySelectorAll('header button,#abas button,#lado button,#lado input')].filter(n=>n.offsetParent&&!n.closest('.chips')).every(n=>{const r=n.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth+1&&r.height>=43})&&t.scrollWidth<=innerWidth})()"
+    d.tap(6.5, .9)
+    check("phone: a tap selects a room", d.js("d.sel?.id") == "kitchen")
+    check("phone: buttons fit the screen and are easy to touch", d.js(fits))
+    d.t.shot("draw-phone-room")
+    d.fill("w", "3,4")
+    check("phone: a typed width resizes the room", near(rect(d.item("rooms", "kitchen")["rects"]), [5.1, 0, 8.5, 3]), d.item("rooms", "kitchen")["rects"])
+    d.press("#lado [data-a=w][data-v='-1']")
+    check("phone: the minus button takes 5 cm", near(rect(d.item("rooms", "kitchen")["rects"]), [5.1, 0, 8.45, 3]), d.item("rooms", "kitchen")["rects"])
+    d.press("#desfaz")
+    d.press("#desfaz")
+    check("phone: undo goes back to the start", d.js("JSON.stringify(d.c)") == start)
+    view = d.js("[d.v.x,d.v.y]")
+    d.tap(1, 5.7)
+    d.drag((1.5, 1.5), (2.5, 2))
+    check("phone: dragging an unselected room only moves the view", d.js("JSON.stringify(d.c)") == start and d.js("[d.v.x,d.v.y]") != view)
+    d.press("[data-aba=openings]")
+    d.js("(()=>{d.v=null;d.ver()})()")
+    finger = d.at(2.7, 6.07)
+    d.tap(2.7, 6.07)
+    d.t.wait(500)
+    under = d.js("!!d.shadowRoot.elementFromPoint(...arg)?.closest('#lado')", finger)
+    check("phone: the panel opening under the finger does not open the keyboard", under and d.js("d.sel?.id") == "balcony_door" and not d.js("d.shadowRoot.activeElement?.matches('input')"))
+    d.press("[data-aba=lights]")
+    d.press("#fab")
+    d.tap(1, 2.6)
+    light = d.js("d.alvo()")
+    check("phone: adds a light where you tap", light and light["room"] == "bedroom" and light["type"] == "spot" and d.valid(), light)
+    d.t.wait(600)
+    check("phone: the light has an entity picker", d.js("!!d._pick?.shadowRoot?.childElementCount&&d._pick.getBoundingClientRect().height>30"))
+    d.press("#lado [data-a=luz][data-v=track]")
+    check("phone: a spot can become a track", d.js("d.alvo().type") == "track" and d.valid(), d.js("d.alvo()"))
+    d.press("#lado [data-a=virar]")
+    check("phone: and turn", d.valid() and d.js("(()=>{const v=d.alvo().lines.split(' ').map(Number);return v[0]===v[2]&&v[1]<v[3]})()"), d.js("d.alvo().lines"))
+    d.t.shot("draw-phone-light")
+    d.press("[data-aba=openings]")
+    d.press("#fab")
+    d.tap(6.5, -.05)
+    window = d.js("d.alvo()")
+    check("phone: adds a window on the wall you tap", window and window["room"] == "kitchen" and window["axis"] == "x" and near([window["offset"]], [-.075]) and d.valid(), window)
+    cdp, (x, y) = d.t.ctx.new_cdp_session(d.t.page), d.at(4, 3)
+    zoom = d.js("d.v.z")
+    for kind, gap in (("touchStart", 30), ("touchMove", 60), ("touchMove", 90), ("touchEnd", None)):
+        cdp.send("Input.dispatchTouchEvent", {"type": kind, "touchPoints": [] if gap is None else [{"x": x - gap, "y": y}, {"x": x + gap, "y": y}]})
+        d.t.wait(40)
+    check("phone: two fingers zoom", d.js("d.v.z") > zoom * 2, d.js("d.v.z") / zoom)
+    d.press("#ver")
+    d.t.page.wait_for_function("drawing()._card?._cena?.quadros>0", timeout=20000)
+    check("phone: 3D shows the new items and has no entities", d.js("d._card._cfg.luzes.length") == 8 and d.js("d._card._demo&&d._card.$('#aviso').hidden"))
+    d.t.wait(1500)
+    d.t.shot("draw-phone-3d")
+    d.press("#em3d button")
+    d.press("#ok")
+    check("phone: Done hands the plan to the card editor", d.t.until("cards().some(c=>c._cfg.luzes.length===8&&c._cfg.vaos.length===8)"))
+    d.open()
+    d.tap(6.5, 1)
+    d.press("#lado [data-a=tirar]")
+    d.press("#dialogo button[value='1']")
+    check("phone: removing a room asks first and takes its items", d.item("rooms", "kitchen") is None and d.js("d.c.lights.every(l=>l.room!=='kitchen')&&d.c.openings.every(l=>l.room!=='kitchen')") and d.valid())
+    d.press("#sair")
+    d.press("#dialogo button[value='1']")
+    check("phone: leaving without Done keeps the plan", d.js("!d.$('#tela').open") and d.t.js("cards().some(c=>c._cfg.comodos.length===5)"))
+    ours = [e for e in d.t.errors if TAG in e or "Uncaught" in e]
+    check("phone: no errors in the console", not ours, ours)
+    d.t.close()
+
+
+def test_drawing_desktop(browser, ha):
+    d = Drawing(browser, ha, "draw", 1400, 900, False)
+    d.tap(6.5, .9)
+    d.t.shot("draw-desktop-room")
+    d.press("#ferr [data-modo=room]")
+    d.drag((9.2, .03), (11.02, 2.98))
+    room = d.js("d.alvo()")
+    check("desktop: dragging draws a room", room and near(rect(room["rects"]), [9.2, 0, 11, 3]), room)
+    d.drag((9.2, 1.5), (8.15, 1.5))
+    check("desktop: an edge snaps one wall away from the neighbor", near(rect(d.js("d.alvo().rects")), [8.1, 0, 11, 3]), d.js("d.alvo().rects"))
+    d.press("#ferr [data-modo=door]")
+    d.tap(8.05, 1.5)
+    door = d.js("d.alvo()")
+    check("desktop: a door lands in the middle of the shared wall", door and near([door["offset"], door["from"], door["to"]], [8.05, 1.1, 1.9]) and door["axis"] == "y", door)
+    open_wall = "(()=>{const k=document.createElement('living-floorplan-card');k.setConfig(d.c);return !k._cfg.planta.paredes.some(p=>8.05>p[0]&&8.05<p[2]&&1.5>p[1]&&1.5<p[3])})()"
+    check("desktop: the door opens the wall", d.js(open_wall))
+    d.tap(7, 1)
+    d.drag((8, 1.5), (7.7, 1.5))
+    check("desktop: what hangs on a wall follows it", near(rect(d.item("rooms", "kitchen")["rects"]), [5.1, 0, 7.7, 3]) and d.item("openings", "kitchen_gap")["to"] == 7.7, d.item("openings", "kitchen_gap"))
+    d.tap(1.5, 1.2)
+    light, door = d.item("lights", "bedroom_track")["lines"], d.item("openings", "bedroom_door")["from"]
+    d.drag((1.5, 1.2), (1.5, .2))
+    moved = rect(d.item("rooms", "bedroom")["rects"])
+    check("desktop: a moved room takes its lights, doors and furniture", near(moved, [0, -1, 3.4, 2]) and near(rect(d.item("lights", "bedroom_track")["lines"]), [2.5, -.5, 2.5, 1.5]) and near([d.item("openings", "bedroom_door")["from"]], [door - 1]) and "bed 0.06 -0.5 2.04 1.1 west" in d.js("d.c.plan.furniture"), [moved, light])
+    check("desktop: comments in the furniture list survive", d.js("d.c.plan.furniture").count("//") == 4)
+    d.t.page.keyboard.press("Control+z")
+    d.t.wait(200)
+    check("desktop: Ctrl+Z undoes", near(rect(d.item("rooms", "bedroom")["rects"]), [0, 0, 3.4, 3]))
+    d.tap(6.2, 4.6)
+    d.drag((6.2, 4.6), (9, 1))
+    check("desktop: a light dragged to another room belongs to it", d.item("lights", "living_pendant")["room"] == room["id"], d.item("lights", "living_pendant"))
+    d.tap(9.5, 2)
+    d.press("#lado [data-a=juntar]")
+    d.drag((8.15, 3.1), (11, 5))
+    check("desktop: a room can have two parts", len(d.js("d.c.rooms.find(r=>r.id===arg).rects", room["id"]).split(",")) == 2 and d.valid())
+    d.t.shot("draw-desktop")
+    d.t.page.locator(f"{TAG}-drawing #arq").set_input_files({"name": "plan.png", "mimeType": "image/png", "buffer": b64decode(PIXEL)})
+    d.t.wait(800)
+    d.fill("L", "3,4")
+    scale = d.js("(()=>{const [a,b]=d._pontosFoto();return Math.hypot(a[0]-b[0],a[1]-b[1])})()")
+    check("desktop: the photo follows the length you enter", near([scale], [3.4]), scale)
+    d.press("#ok")
+    check("desktop: the photo stays as a guide and out of the configuration", d.js("!!d.$('#mapa image')&&!/blob:|image/.test(JSON.stringify(d.c))"))
+    d.press("#ok")
+    d.t.page.get_by_role("button", name=re.compile("^Save$")).last.click()
+    check("desktop: saving keeps the drawing in the dashboard", d.t.until("k._cfg.comodos.length===6&&k._cena?.quadros>0", 15000))
+    ours = [e for e in d.t.errors if TAG in e or "Uncaught" in e]
+    check("desktop: no errors in the console", not ours, ours)
+    d.t.close()
+
+
+def test_drawing_manual(browser, ha):
+    d = Drawing(browser, ha, "manual", 1400, 900, False)
+    walls = d.js("d.c.plan.walls")
+    d.tap(8.07, 4.6)
+    check("manual walls: an old door keeps its place", d.js("d.sel?.id") == "front_door" and d.js("!d.$('#lado [data-k=w]')"))
+    d.press("#ferr [data-modo=window]")
+    d.tap(6.5, -.05)
+    check("manual walls: a new window opens the wall without touching the YAML", d.js("d.alvo().cut") is True and d.js("d.c.plan.walls") == walls and d.valid())
+    d.press("#desfaz")
+    before = d.js("JSON.stringify(d.c)")
+    d.tap(9.5, 5)
+    d.press("#lado [data-a=recriar]")
+    d.press("#dialogo button[value='1']")
+    area = "(()=>{const k=document.createElement('living-floorplan-card');k.setConfig(JSON.parse(arg));return k._cfg.planta.paredes.reduce((s,p)=>s+(p[2]-p[0])*(p[3]-p[1]),0)})()"
+    a, b = d.js(area, before), d.js(area, d.js("JSON.stringify(d.c)"))
+    check("manual walls: rebuilding gives the same walls back", d.js("d.c.plan.walls") == "auto" and abs(a - b) < .08 and d.valid(), [round(a, 3), round(b, 3)])
+    d.press("#desfaz")
+    check("manual walls: and can be undone", d.js("JSON.stringify(d.c)") == before)
+    d.t.close()
+
+
 def test_bad_config(browser, ha):
     page = browser.new_context(viewport={"width": 800, "height": 900}, locale="en-US")
     page.add_init_script(f"localStorage.hassTokens={json.dumps(json.dumps(ha.tokens))};{FIND}")
@@ -294,6 +516,9 @@ def main():
             print("\neditor")
             test_editor(browser, ha)
             test_bad_config(browser, ha)
+            for test in (test_drawing_phone, test_drawing_desktop, test_drawing_manual):
+                print(f"\n{test.__name__}")
+                test(browser, ha)
             browser.close()
     finally:
         if hasattr(ha, "proc"):

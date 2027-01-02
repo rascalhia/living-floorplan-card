@@ -13,13 +13,18 @@ def example():
     return {"type": "custom:living-floorplan-card", **json.loads(out), "bottom_gap": 100}
 
 
+def manual():
+    """O mesmo apartamento com as paredes escritas a mao, como na v1.0.0."""
+    return json.loads((ROOT / "test/manual-walls.json").read_text())
+
+
 def wired():
     c = example()
     for light in c["lights"]:
         light["entity"] = f"switch.{light['id']}"
     for climate in c["climates"]:
         climate["entity"] = f"climate.{climate['room']}"
-    for opening in c["openings"]:
+    for opening in c["openings"][:3]:  # as portas internas e as passagens ficam sem sensor
         opening["entity"] = f"binary_sensor.{opening['id']}"
     for room in c["rooms"]:
         if room["id"] in ("bedroom", "living"):
@@ -36,5 +41,5 @@ def entities(c):
         "switch": [x["entity"] for x in c["lights"]] + [SCREEN],
         "climate": [x["entity"] for x in c["climates"]],
         "input_boolean": [r["presence"] for r in c["rooms"] if r.get("presence")],
-        "binary_sensor": [x["entity"] for x in c["openings"]],
+        "binary_sensor": [x["entity"] for x in c["openings"] if x.get("entity")],
     }
